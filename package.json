@@ -2,7 +2,7 @@
   "name": "even",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "test": "node test.js" },
+  "scripts": { "test": "node --check www/app.js && node test.js" },
   "dependencies": {
     "@capacitor/android": "^7.0.0",
     "@capacitor/app": "^7.0.0",

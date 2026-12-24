@@ -1,1 +1,1 @@
-<resources><color name="even_bg">#75628F</color></resources>
+<resources><color name="even_bg">#75628F</color><color name="even_win">#FAF9F5</color><bool name="even_light">true</bool></resources>

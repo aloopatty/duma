@@ -20,3 +20,7 @@ for (let k = 0; k < 20000; k++) {
   assert(b.every(v => v === 0));
 }
 console.log('All money tests passed (20,000 random groups)');
+assert.deepStrictEqual(M.adjust(1000, [100, 0, 0]), [400, 300, 300]);
+assert.strictEqual(M.adjust(100, [101, 0]), null);
+assert.deepStrictEqual(M.balances(3, [{ pd: [600, 400, 0], s: [334, 333, 333] }]), [266, 67, -333]);
+console.log('Multiple payer and adjustment tests passed');

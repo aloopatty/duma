@@ -18,9 +18,14 @@ const M = {
     for (let k = 0; left > 0; k++, left--) out[rem[k][1]]++;
     return out;
   },
+  // Extra amounts per person; the remainder is split equally.
+  adjust(total, extra) {
+    const rest = total - extra.reduce((a, b) => a + b, 0);
+    return rest < 0 ? null : M.split(rest, extra.map(() => 1)).map((v, i) => v + extra[i]);
+  },
   balances(n, items) {
     const b = Array(n).fill(0);
-    for (const x of items) { b[x.p] += x.a; x.s.forEach((v, i) => b[i] -= v); }
+    for (const x of items) { if (x.pd) x.pd.forEach((v, i) => b[i] += v); else b[x.p] += x.a; x.s.forEach((v, i) => b[i] -= v); }
     return b;
   },
   // Match the biggest creditor with the biggest debtor: at most n-1 payments.

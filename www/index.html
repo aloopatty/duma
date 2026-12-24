@@ -1,104 +1,51 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Even</title>
-<style>
-@font-face{font-family:EvenSerif;src:url(serif.woff2)}
-@font-face{font-family:EvenSans;src:url(sans.woff2)}
-:root{--bg:#faf9f5;--card:#fff;--ink:#141413;--mut:#73726c;--line:#e8e6dc;--ac:#75628f;--neg:#9b4a3c;--pos:#47704f;color-scheme:light}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 EvenSans,system-ui,sans-serif}
-main{max-width:560px;margin:auto;padding:28px 20px 80px}
-h1,h2{font-family:EvenSerif,Georgia,serif;font-weight:450;letter-spacing:-.01em}
-h1{font-size:34px;margin:8px 0 20px}h2{font-size:21px;margin:32px 0 10px}
+<title>Even</title><style>
+@font-face{font-family:S;src:url(serif.woff2)}
+@font-face{font-family:I;src:url(sans.woff2)}
+:root{--bg:#faf9f5;--sur:#fff;--ink:#141413;--mut:#73726c;--line:#e8e6dc;--ac:#75628f;--act:#66537f;--soft:#eeeaf3;--pos:#3b7354;--neg:#ad513a}
+@media(prefers-color-scheme:dark){:root{--bg:#1f1e1d;--sur:#2a2927;--ink:#f0eee6;--mut:#a19e94;--line:#383632;--act:#bba9d6;--soft:#332e3b;--pos:#82c29c;--neg:#e39177;color-scheme:dark}}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 I,system-ui,sans-serif}
 a{color:inherit;text-decoration:none}
-.card{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:8px 0}
-.mut{color:var(--mut);font-size:14px}.pos{color:var(--pos)}.neg{color:var(--neg)}
-input,select,button,.btn{font:inherit;width:100%;margin:5px 0;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink)}
-:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
-button,.btn{display:block;text-align:center;background:var(--ac);border-color:var(--ac);color:#fff;transition:transform .12s,opacity .12s}
-button:active,.btn:active{transform:scale(.98);opacity:.85}
-.ghost{background:transparent;color:var(--ac);border-color:var(--line)}
-.small{width:auto;flex:none;margin:0;padding:6px 14px}
-.row{display:flex;gap:8px;align-items:center}
-.card input{width:110px;margin:0;padding:6px 10px;text-align:right}
-.card input[type=checkbox]{width:22px;height:22px;accent-color:var(--ac)}
-#err{min-height:24px;margin:8px 0}
-</style></head><body><main id="app"></main>
-<script src="money.js"></script>
-<script>
-const $=id=>document.getElementById(id),db=JSON.parse(localStorage.even||'[]');
-const save=()=>localStorage.even=JSON.stringify(db);
-const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
-const money=(g,n)=>{const[w,f]=M.fmt(Math.abs(n)).split('.');return g.c+Number(w).toLocaleString(g.c==='₹'?'en-IN':'en-US')+'.'+f};
-const status=(g,n)=>n?`<span class="${n>0?'pos':'neg'}">${n>0?'to receive':'to pay'} ${money(g,n)}</span>`:'<span class="mut">settled</span>';
-const today=()=>new Date().toLocaleDateString(undefined,{day:'numeric',month:'short'});
-const on=(sel,fn)=>document.querySelectorAll(sel).forEach(b=>b.onclick=()=>fn(b));
-const opts=(list,cur)=>list.map(([v,t])=>`<option value="${v}"${v===cur?' selected':''}>${esc(t)}</option>`).join('');
-const fail=t=>{$('err').className='neg';$('err').textContent=t};
-
-function home(){
-  $('app').innerHTML='<h1>Even</h1>'+(db.map(g=>`<a class="card" href="#/${g.id}"><b>${esc(g.n)}</b>${status(g,M.balances(g.m.length,g.x)[0])}</a>`).join('')||'<p class="mut">No groups yet. Create one to start splitting.</p>')+
-  `<h2>New group</h2><input id="n" placeholder="Group name"><input id="m" placeholder="Friends’ names, separated by commas"><select id="c" aria-label="Currency">${opts([['₹','₹ Rupee'],['$','$ Dollar'],['€','€ Euro'],['£','£ Pound']],'₹')}</select><button id="go">Create group</button><div id="err"></div>`;
-  $('go').onclick=()=>{
-    const n=$('n').value.trim(),m=['You',...$('m').value.split(',').map(s=>s.trim()).filter(Boolean)];
-    if(!n||m.length<2||new Set(m.map(s=>s.toLowerCase())).size<m.length)return fail('Add a group name and at least one friend, with no repeated names.');
-    const g={id:Date.now(),n,m,c:$('c').value,x:[]};db.push(g);save();location.hash='#/'+g.id;
-  };
-}
-
-function group(g){
-  const bal=M.balances(g.m.length,g.x),due=M.settle(bal);
-  const entry=(e,i)=>{const text=`${esc(e.d)}<br><span class="mut">${esc(g.m[e.p])} paid ${money(g,e.a)}, ${esc(e.t)}</span>`;
-    return `<div class="card">${e.pay?`<span>${text}</span>`:`<a href="#/${g.id}/x/${i}">${text}</a>`}<button class="small ghost" data-del="${i}">Delete</button></div>`};
-  $('app').innerHTML=`<a href="#" class="mut">‹ Groups</a><h1>${esc(g.n)}</h1><a class="btn" href="#/${g.id}/x">Add expense</a>
-  <h2>Balances</h2>${g.m.map((m,i)=>`<div class="card">${esc(m)}${status(g,bal[i])}</div>`).join('')}
-  <h2>Settle up</h2>${due.map((d,i)=>`<div class="card"><span>${esc(g.m[d.from])} pays ${esc(g.m[d.to])}<br><b>${money(g,d.a)}</b></span><button class="small ghost" data-pay="${i}">Mark paid</button></div>`).join('')||'<p class="mut">All settled up.</p>'}
-  <h2>Expenses</h2>${g.x.map(entry).reverse().join('')||'<p class="mut">No expenses yet. Add the first one above.</p>'}
-  <h2>Members</h2><div class="row"><input id="nm" placeholder="Friend’s name"><button class="small" id="am">Add</button></div><div id="err"></div><button class="ghost" id="dg">Delete group</button>`;
-  on('[data-pay]',b=>{const d=due[b.dataset.pay];
-    g.x.push({d:'Payment to '+g.m[d.to],a:d.a,p:d.from,s:g.m.map((_,i)=>i===d.to?d.a:0),pay:1,t:today()});save();group(g)});
-  on('[data-del]',b=>{if(confirm('Delete this entry?')){g.x.splice(+b.dataset.del,1);save();group(g)}});
-  $('am').onclick=()=>{const n=$('nm').value.trim();
-    if(!n||g.m.some(m=>m.toLowerCase()===n.toLowerCase()))return fail('Enter a name that isn’t already in the group.');
-    g.m.push(n);save();group(g)};
-  $('dg').onclick=()=>{if(confirm('Delete this group and all its expenses?')){db.splice(db.indexOf(g),1);save();location.hash=''}};
-}
-
-function form(g,i){
-  const e=i===null?{d:'',a:0,p:0,k:'equal'}:g.x[i];
-  $('app').innerHTML=`<a href="#/${g.id}" class="mut">‹ Cancel</a><h1>${i===null?'Add':'Edit'} expense</h1>
-  <input id="d" placeholder="What was it for?" value="${esc(e.d)}">
-  <input id="a" inputmode="decimal" placeholder="Amount (${g.c})" value="${e.a?M.fmt(e.a):''}">
-  <label class="mut">Paid by<select id="p">${opts(g.m.map((m,j)=>[j,m]),e.p)}</select></label>
-  <label class="mut">Split<select id="k">${opts([['equal','Equally'],['exact','By exact amounts'],['percent','By percentage'],['shares','By shares']],e.k)}</select></label>
-  <div id="rows"></div><div id="err"></div><button id="ok">Save expense</button>`;
-  const calc=()=>{
-    const a=M.parse($('a').value),k=$('k').value;
-    const r=[...document.querySelectorAll('.v')].map(x=>k==='equal'?(x.checked?'1':''):x.value.trim());
-    const w=r.map(v=>v===''?0:M.parse(v));
-    if(!a)return fail('Enter an amount above zero, with up to 2 decimals.');
-    if(w.includes(null))return fail('Split values must be numbers with up to 2 decimals.');
-    const sum=w.reduce((x,y)=>x+y,0);
-    if(k==='exact'&&sum!==a)return fail(`${money(g,a-sum)} ${sum<a?'still to assign':'over the total'}`);
-    if(k==='percent'&&sum!==10000)return fail(`${M.fmt(Math.abs(10000-sum))}% ${sum<10000?'still to assign':'over 100%'}`);
-    const s=M.split(a,w);
-    if(!s)return fail('Choose at least one person.');
-    $('err').className='mut';$('err').textContent=s.map((v,j)=>v?g.m[j]+' '+money(g,v):'').filter(Boolean).join(', ');
-    return{a,s,r,k};
-  };
-  const rows=()=>{const k=$('k').value,old=e.k===k&&e.r;
-    $('rows').innerHTML=g.m.map((m,j)=>`<div class="card">${esc(m)}${k==='equal'?`<input type="checkbox" class="v"${!old||old[j]?' checked':''}>`:`<input class="v" inputmode="decimal" placeholder="0" value="${old&&old[j]||''}">`}</div>`).join('');calc()};
-  $('k').onchange=rows;$('a').oninput=$('rows').oninput=calc;rows();
-  $('ok').onclick=()=>{const c=calc(),d=$('d').value.trim();
-    if(!c)return;if(!d)return fail('Add a short description.');
-    const item={d,p:+$('p').value,t:e.t||today(),...c};
-    if(i===null)g.x.push(item);else g.x[i]=item;save();history.back()};
-}
-
-function render(){
-  const[,id,view,i]=location.hash.split('/'),g=db.find(x=>x.id==id);
-  scrollTo(0,0);
-  if(!g)home();else if(view==='x')form(g,i===undefined?null:+i);else group(g);
-}
-onhashchange=render;render();
-</script></body></html>
+h1,.hero{font-family:S,Georgia,serif;font-weight:500;letter-spacing:-.01em}
+header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:12px;padding:14px 20px;background:var(--bg);border-bottom:1px solid var(--line)}
+header h1{font-size:22px}.ib{display:grid}
+main{padding:0 20px 160px}
+.hero{font-size:24px;line-height:1.3;padding:24px 0 16px}.pad{padding:14px 0}
+h2{font-size:13px;font-weight:600;color:var(--mut);padding:24px 0 4px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.row{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line)}
+.row>div{flex:1;min-width:0}.row b{display:block;font-weight:500}
+small{display:block;color:var(--mut);font-size:13px}
+em{font-style:normal;text-align:right;font-size:12px}em strong{display:block;font-size:15px}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.mut{color:var(--mut)}
+.tile,.av,.date{flex:none;display:grid;place-items:center;font-style:normal;width:42px;height:42px;border-radius:12px;background:var(--soft);color:var(--act)}
+.av{border-radius:50%;background:hsl(var(--h) 22% 46%);color:#fff;font-weight:600}
+.date{width:28px;background:none;color:var(--mut);font-size:11px;align-content:center}.date b{font-size:17px}
+input,select{font:inherit;color:var(--ink);background:var(--sur);border:1px solid var(--line);border-radius:10px;padding:12px;width:100%}
+input:focus,select:focus{outline:2px solid var(--ac)}
+label{display:block;margin-top:16px;color:var(--mut);font-size:13px}
+label>input,label>select{margin-top:6px;font-size:15px}
+label.row{display:flex;margin:0;color:var(--ink);font-size:15px}
+.row input{width:110px;margin:0;text-align:right}
+.row input[type=checkbox]{width:22px;height:22px;accent-color:var(--ac)}
+button,.btn{display:block;width:100%;margin-top:16px;padding:13px;border:1px solid var(--ac);border-radius:10px;background:var(--ac);color:#fff;font:600 15px I,system-ui,sans-serif;text-align:center}
+.ghost{background:none;color:var(--act);border-color:var(--line)}
+.row button{width:auto;margin:0;padding:7px 14px;font-size:13px}
+button:active,.btn:active,a.row:active{opacity:.65}
+.chips{display:flex;gap:10px}.chips .btn{margin:0}
+.field{display:flex;gap:12px;align-items:center;margin-top:14px}
+.big input{font:500 30px S,Georgia,serif}
+.sentence{margin-top:20px;line-height:3.2;text-align:center}.sentence select{width:auto;padding:7px 10px;margin:0 4px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--sur);border-top:1px solid var(--line);padding:9px 0 calc(9px + env(safe-area-inset-bottom))}
+nav a{flex:1;display:grid;justify-items:center;gap:2px;font-size:11px;color:var(--mut)}nav .on{color:var(--act);font-weight:600}
+.fab{position:fixed;right:16px;bottom:84px;display:flex;gap:8px;align-items:center;padding:14px 20px;border-radius:16px;background:var(--ac);color:#fff;font-weight:600;box-shadow:0 6px 20px #0003}.fab.low{bottom:20px}
+.welcome{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:32px}
+.welcome h1{font-size:40px;line-height:1.1;margin:28px 0 12px}
+.logo{width:76px;height:76px;border-radius:22px;display:grid;place-items:center;background:var(--ac);color:#faf9f5;font:500 48px S,Georgia,serif}
+#splash{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;gap:18px;align-items:center;justify-content:center;background:#75628f;color:#faf9f5;animation:bye .35s 1.1s forwards}
+#splash .logo{background:#faf9f5;color:#75628f}
+@keyframes bye{to{opacity:0;visibility:hidden}}
+</style></head><body><div id="app"></div><div id="splash"><div class="logo">=</div><h1>Even</h1></div>
+<script src="money.js"></script><script src="app.js"></script></body></html>
