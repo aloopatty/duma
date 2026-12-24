@@ -17,6 +17,8 @@ jobs:
           cp $F/source-serif-4/files/source-serif-4-latin-wght-normal.woff2 www/serif.woff2
           cp $F/inter/files/inter-latin-wght-normal.woff2 www/sans.woff2
           npx cap add android
+          # Keep the custom XML splash resource; remove Capacitor's same-named PNG to avoid a resource collision.
+          rm -f android/app/src/main/res/drawable/splash.png
           cp -r res/. android/app/src/main/res/
           cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v6
