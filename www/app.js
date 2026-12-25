@@ -33,6 +33,10 @@ const row=(lead,title,sub,right='',href='')=>`<${href?`a href="${href}"`:'div'} 
 const empty=t=>`<p class="mut pad">${t}</p>`;
 const log=(text,i,c,net)=>db.log.unshift({at:Date.now(),text,i,c,net});
 const say=t=>{$('#msg').textContent=t};
+const person=(g,j)=>av(j?g.m[j]:db.me);
+const faces=g=>`<span class="stack">${g.m.slice(0,5).map((m,j)=>person(g,j)).join('')}</span>`;
+const seg=(id,list,cur)=>`<div class="seg" data-for="${id}">${list.map(([v,t])=>`<button data-v="${v}"${String(v)===String(cur)?' class="on"':''}>${t}</button>`).join('')}</div><input type="hidden" id="${id}" value="${cur}">`;
+const wire=(id,fn)=>$$(`[data-for="${id}"] button`).forEach(b=>b.onclick=()=>{$('#'+id).value=b.dataset.v;$$(`[data-for="${id}"] button`).forEach(x=>x.classList.toggle('on',x===b));if(fn)fn()});
 function shell(title,body,tab){
   const tabs=[['groups','groups'],['friends','user'],['activity','activity'],['account','account']];
   $('#app').innerHTML=`<header>${tab?'':`<a class="ib" onclick="history.back()">${ic('back')}</a>`}<h1>${title}</h1></header><main>${body}</main>`+
@@ -43,9 +47,15 @@ const overall=()=>{const t={};db.groups.forEach(g=>t[g.c]=(t[g.c]||0)+bal(g)[0])
   return `<p class="hero">${p.length?'Overall, '+p.join(' and '):'You’re all settled up.'}</p>`};
 
 const T={
-groups(){shell('Even',overall()+db.groups.map(g=>{const v=bal(g)[0];
-  const sub=mine(g).slice(0,2).map(d=>d.from?`${esc(g.m[d.from])} owes you ${money(g.c,d.a)}`:`You owe ${esc(g.m[d.to])} ${money(g.c,d.a)}`).join('<br>');
-  return row(tile(g.t),esc(g.n),sub||g.m.length+' people',v?amt(v>0?'you are owed':'you owe',g.c,v):flat,'#g/'+g.id)}).join('')+'<a class="btn ghost" href="#new">Start a new group</a>','groups')},
+groups(){
+  const t={[db.cur]:{owe:0,owed:0}};
+  db.groups.forEach(g=>{const v=bal(g)[0],x=t[g.c]=t[g.c]||{owe:0,owed:0};if(v>0)x.owed+=v;else x.owe-=v});
+  const cards=Object.entries(t).filter(([c,x])=>c===db.cur||x.owe||x.owed).map(([c,x])=>{
+    const n=x.owed-x.owe,max=Math.max(x.owe,x.owed),w=v=>max?Math.max(4,v/max*100):100;
+    return `<section class="card">${n?(n>0?'Overall, you are owed':'Overall, you owe'):x.owed?'Balanced overall':'You’re all even'}<p class="sum">${money(c,n)}</p><div class="bars"><i style="width:${w(x.owed)}%"></i><i style="width:${w(x.owe)}%"></i></div><div class="legend"><span>Owed to you ${money(c,x.owed)}</span><span>You owe ${money(c,x.owe)}</span></div></section>`}).join('');
+  const list=db.groups.map(g=>{const v=bal(g)[0];return `<a class="gcard" href="#g/${g.id}"><i class="tile t-${g.t}">${ic(g.t)}</i><div><b>${esc(g.n)}</b>${faces(g)}</div><em>${v?amt(v>0?'you’re owed':'you owe',g.c,v):flat}</em></a>`}).join('');
+  const h=new Date().getHours();
+  shell('Even',`<p class="hero">${h<12?'Good morning':h<17?'Good afternoon':'Good evening'}, ${esc(db.me)}</p>${cards}`+(list?`<div class="sec"><h2>Your groups</h2><a href="#new">+ New group</a></div>${list}`:`<div class="zero"><h3>Start your first group</h3><p class="mut">A trip, a flat or one dinner: add friends, note who paid, and Even does the maths.</p><a class="btn" href="#new">Create a group</a></div>`),'groups')},
 friends(){const f={};db.groups.forEach(g=>{
     g.m.slice(1).forEach(n=>(f[n]=f[n]||{g:[],t:{}}).g.push(g.n));
     mine(g).forEach(d=>{const t=f[g.m[d.from||d.to]].t;t[g.c]=(t[g.c]||0)+(d.from?d.a:-d.a)})});
@@ -54,10 +64,23 @@ friends(){const f={};db.groups.forEach(g=>{
 activity(){shell('Activity',db.log.map(l=>row(tile(l.i),esc(l.text),new Date(l.at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}),l.net?amt(l.net>0?'you get back':'you owe',l.c,l.net):'')).join('')||empty('Your expenses and payments will show up here.'),'activity')},
 account(){shell('Account',`${row(av(db.me),esc(db.me),'Your data stays on this phone')}<label>Your name<input id="nm" value="${esc(db.me)}"></label><label>Default currency<select id="cu">${opts(CUR,db.cur)}</select></label><button id="ok">Save changes</button>`,'account');
   $('#ok').onclick=()=>{db.me=$('#nm').value.trim()||db.me;db.cur=$('#cu').value;save();T.account()}},
-new(){shell('New group',`<label>Group name<input id="gn" placeholder="Goa trip"></label><label>Type<select id="gt">${opts([['trip','Trip'],['home','Home'],['bill','Other']],'trip')}</select></label><label>Currency<select id="gc">${opts(CUR,db.cur)}</select></label><label>Friends<input id="gm" placeholder="Names, separated by commas"></label><p id="msg" class="mut pad"></p><button id="ok">Create group</button>`);
-  $('#ok').onclick=()=>{const n=$('#gn').value.trim(),m=['You',...$('#gm').value.split(',').map(s=>s.trim()).filter(Boolean)];
-    if(!n||m.length<2||new Set(m.map(s=>s.toLowerCase())).size<m.length)return say('Add a group name and at least one friend, without repeating names.');
-    const g={id:Date.now(),n,t:$('#gt').value,c:$('#gc').value,m,x:[]};db.groups.push(g);log(`You created the group “${n}”`,g.t);save();location.replace('#g/'+g.id)}},
+new(){
+  const picked=[],known=[...new Set(db.groups.flatMap(g=>g.m.slice(1)))];
+  shell('New group',`<label>Group name<input id="gn" placeholder="e.g. Goa trip"></label><h2>Type</h2>${seg('gt',['trip','home','bill'].map((t,j)=>[t,ic(t)+['Trip','Home','Other'][j]]),'trip')}<h2>Currency</h2>${seg('gc',CUR,db.cur)}<h2>Who’s in?</h2><div class="add"><input id="gm" placeholder="Friend’s name" enterkeyhint="done"><button id="plus">Add</button></div><div id="tags"></div><p id="msg" class="mut pad"></p><button id="ok">Create group</button>`);
+  wire('gt');wire('gc');
+  const add=n=>{n=n.trim();if(!n)return;
+    if([db.me,'you',...picked].some(p=>p.toLowerCase()===n.toLowerCase()))return say(n+' is already in the group.');
+    picked.push(n);$('#gm').value='';say('');draw()};
+  const draw=()=>{const more=known.filter(k=>!picked.includes(k));
+    $('#tags').innerHTML=picked.map((n,j)=>`<div class="row">${av(n)}<div>${esc(n)}</div><button class="ghost" data-rm="${j}">Remove</button></div>`).join('')+(more.length?`<h2>Friends from other groups</h2><div class="seg">${more.map(k=>`<button data-k="${esc(k)}">+ ${esc(k)}</button>`).join('')}</div>`:'');
+    $$('[data-rm]').forEach(b=>b.onclick=()=>{picked.splice(+b.dataset.rm,1);draw()});
+    $$('[data-k]').forEach(b=>b.onclick=()=>add(b.dataset.k))};
+  $('#plus').onclick=()=>add($('#gm').value);
+  $('#gm').onkeydown=x=>{if(x.key==='Enter')add($('#gm').value)};
+  draw();
+  $('#ok').onclick=()=>{add($('#gm').value);const n=$('#gn').value.trim();
+    if(!n||!picked.length)return say('Add a group name and at least one friend.');
+    const g={id:Date.now(),n,t:$('#gt').value,c:$('#gc').value,m:['You',...picked],x:[]};db.groups.push(g);log(`You created the group “${n}”`,g.t);save();location.replace('#g/'+g.id)}},
 add(){if(!db.groups.length)return location.replace('#new');
   if(db.groups.length===1)return location.replace('#e/'+db.groups[0].id);
   shell('Choose a group',db.groups.map(g=>row(tile(g.t),esc(g.n),g.m.length+' people','','#e/'+g.id)).join(''));
@@ -71,41 +94,43 @@ function group(g){
     const date=`<i class="date">${d.toLocaleDateString(undefined,{month:'short'})}<b>${d.getDate()}</b></i>`,who=e.pd.map((x,j)=>x?j:-1).filter(j=>j>=0),net=e.pd[0]-e.s[0];
     if(e.pay)return head+`<div data-del="${i}">${row(date+tile('cash'),`${esc(name(g,who[0]))} paid ${esc(name(g,e.s.findIndex(x=>x)))}`,'Payment',`<strong>${money(g.c,e.a)}</strong>`)}</div>`;
     return head+row(date+tile(e.cat),esc(e.d),`${who.length>1?who.length+' people':esc(name(g,who[0]))} paid ${money(g.c,e.a)}`,net?amt(net>0?'you lent':'you borrowed',g.c,net):'<span class="mut">not involved</span>',`#e/${g.id}/${i}`)}).join('');
-  shell(esc(g.n),`<p class="hero">${v?(v>0?'You are owed ':'You owe ')+`<span class="${v>0?'pos':'neg'}">${money(g.c,v)}</span>`:'You’re settled up here.'}</p><div class="chips"><a class="btn" href="#s/${g.id}">Settle up</a><a class="btn ghost" href="#b/${g.id}">Balances</a></div>${list||empty('No expenses yet. Add the first one.')}<a class="fab low" href="#e/${g.id}">${ic('plus')}Add expense</a>`);
+  shell(esc(g.n),`<section class="card">${faces(g)}<p class="sum">${v?money(g.c,v):'All even'}</p>${v?(v>0?'You are owed in this group':'You owe in this group'):'Nothing to settle right now.'}</section><div class="chips"><a class="btn" href="#s/${g.id}">Settle up</a><a class="btn ghost" href="#b/${g.id}">Balances</a></div>${list||'<div class="zero"><h3>No expenses yet</h3><p class="mut">Add the first one and Even keeps count.</p></div>'}<a class="fab low" href="#e/${g.id}">${ic('plus')}Add expense</a>`);
   $$('[data-del]').forEach(x=>x.onclick=()=>{if(confirm('Delete this payment?')){g.x.splice(+x.dataset.del,1);save();group(g)}});
 }
 
 function expense(g,i){
   const e=i===null?{d:'',a:0,p:0,k:'equal',date:today()}:g.x[i];
-  const line=(j,control)=>`<label class="row">${av(name(g,j))}<div>${esc(name(g,j))}</div>${control}</label>`;
+  const line=(j,control,share)=>`<label class="row">${person(g,j)}<div>${esc(name(g,j))}${share?`<small data-sh="${j}"></small>`:''}</div>${control}</label>`;
   const input=(c,v)=>`<input class="${c}" inputmode="decimal" placeholder="0" value="${esc(v||'')}">`;
-  shell(i===null?'Add expense':'Edit expense',`<p class="mut pad">With you and everyone in <b>${esc(g.n)}</b></p>
-  <div class="field"><i class="tile" id="ci">${ic(e.cat)}</i><input id="d" placeholder="Enter a description" value="${esc(e.d)}"></div>
-  <div class="field big"><i class="tile">${g.c}</i><input id="a" inputmode="decimal" placeholder="0.00" value="${e.a?M.fmt(e.a):''}"></div>
-  <p class="sentence">Paid by <select id="pb">${opts([...g.m.map((m,j)=>[j,name(g,j)]),['m','multiple people']],e.p)}</select> and split <select id="sb">${opts([['equal','equally'],['exact','unequally'],['percent','by percentage'],['shares','by shares'],['adjust','by adjustment']],e.k)}</select></p>
-  <div id="pr"></div><h2>Split between</h2><div id="sr"></div><p id="msg" class="mut pad"></p>
+  const hints={equal:'Tick everyone who shared this.',exact:'Enter each person’s share.',percent:'Percentages should add up to 100.',shares:'For example, 2 shares for a couple and 1 for a single.',adjust:'Enter any extras. The rest is split equally.'};
+  shell(i===null?'Add expense':'Edit expense',`<div class="amount"><span>${g.c}</span><input id="a" inputmode="decimal" placeholder="0.00" value="${e.a?M.fmt(e.a):''}"></div>
+  <div class="field"><i class="tile" id="ci">${ic(e.cat)}</i><input id="d" placeholder="What was it for?" value="${esc(e.d)}"></div>
+  <h2>Paid by</h2>${seg('pb',[...g.m.map((m,j)=>[j,person(g,j)+esc(name(g,j))]),['m','Multiple people']],e.p)}<div id="pr"></div>
+  <h2>Split</h2>${seg('sb',[['equal','Equally'],['exact','Exact amounts'],['percent','Percent'],['shares','Shares'],['adjust','Adjustment']],e.k)}<p class="mut pad" id="hint"></p><div id="sr"></div><p id="msg" class="mut pad"></p>
   <label>Date<input type="date" id="dt" value="${e.date}"></label><button id="ok">Save expense</button>${i===null?'':'<button class="ghost" id="rm">Delete expense</button>'}`);
   const calc=()=>{
     const a=M.parse($('#a').value),k=$('#sb').value,p=$('#pb').value;
+    $$('[data-sh]').forEach(x=>x.textContent='');
     const read=s=>$$(s).map(x=>x.type==='checkbox'?(x.checked?'1':''):x.value.trim());
     const r=read('.sv'),pr=read('.pv'),num=v=>v===''?0:M.parse(v),total=l=>l.reduce((x,y)=>x+y,0);
     const w=r.map(num),pd=p==='m'?pr.map(num):g.m.map((m,j)=>j==p?a:0);
     const left=n=>money(g.c,n)+(n>0?' left to assign':' over the total');
-    if(!a)return say('Enter an amount to see the split.');
+    if(!a)return say('Enter an amount to see each share.');
     if(w.includes(null)||pd.includes(null))return say('Use numbers with up to 2 decimals.');
     if(total(pd)!==a)return say('Amounts paid: '+left(a-total(pd)));
     if(k==='exact'&&total(w)!==a)return say(left(a-total(w)));
     if(k==='percent'&&total(w)!==10000)return say('Percentages must add up to 100. Now: '+M.fmt(total(w)));
     const s=k==='adjust'?M.adjust(a,w):M.split(a,w);
     if(!s)return say(k==='adjust'?'Adjustments are more than the total.':'Choose at least one person.');
-    say(s.map((v,j)=>v?name(g,j)+' '+money(g.c,v):'').filter(Boolean).join(', '));
+    $$('[data-sh]').forEach(x=>x.textContent=money(g.c,s[x.dataset.sh]));
+    say('The split adds up to '+money(g.c,a)+'.');
     return{a,s,pd,p,pr,k,r};
   };
-  const payRows=()=>{$('#pr').innerHTML=$('#pb').value==='m'?'<h2>Who paid?</h2>'+g.m.map((m,j)=>line(j,input('pv',e.pr&&e.pr[j]))).join(''):'';calc()};
-  const splitRows=()=>{const k=$('#sb').value,old=e.k===k&&e.r;
-    $('#sr').innerHTML=g.m.map((m,j)=>line(j,k==='equal'?`<input type="checkbox" class="sv"${!old||old[j]?' checked':''}>`:input('sv',old&&old[j]))).join('');calc()};
-  $('#pb').onchange=payRows;$('#sb').onchange=splitRows;
-  $('main').oninput=x=>{if(x.target.id==='d')$('#ci').innerHTML=ic(cat(x.target.value));if(x.target.tagName!=='SELECT')calc()};
+  const splitRows=()=>{const k=$('#sb').value,old=e.k===k&&e.r;$('#hint').textContent=hints[k];
+    $('#sr').innerHTML=g.m.map((m,j)=>line(j,k==='equal'?`<input type="checkbox" class="sv"${!old||old[j]?' checked':''}>`:input('sv',old&&old[j]),true)).join('');calc()};
+  const payRows=()=>{$('#pr').innerHTML=$('#pb').value==='m'?g.m.map((m,j)=>line(j,input('pv',e.pr&&e.pr[j]))).join(''):'';calc()};
+  wire('pb',payRows);wire('sb',splitRows);
+  $('main').oninput=x=>{if(x.target.id==='d')$('#ci').innerHTML=ic(cat(x.target.value));calc()};
   splitRows();payRows();
   $('#ok').onclick=()=>{const c=calc(),d=$('#d').value.trim();if(!c)return;if(!d)return say('Add a description.');
     const item={...c,d,cat:cat(d),date:$('#dt').value||today()};

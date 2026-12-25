@@ -1,2 +1,1 @@
-{ "appId": "io.github.aloopatty.even", "appName": "Even", "webDir": "www",
-  "android": { "adjustMarginsForEdgeToEdge": "auto" } }
+{ "appId": "io.github.aloopatty.even", "appName": "Even", "webDir": "www" }
