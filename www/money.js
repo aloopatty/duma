@@ -8,6 +8,33 @@ const M = {
     const a = Math.abs(n);
     return (n < 0 ? '-' : '') + Math.floor(a / 100) + '.' + String(a % 100).padStart(2, '0');
   },
+  // Return scheduled monthly dates after the last processed month, through today.
+  // Short months are clamped (for example, day 31 becomes February 28/29).
+  due(repeat, today) {
+    if (!repeat || !/^\d{4}-\d{2}$/.test(repeat.last || '') ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(today || '') ||
+        !Number.isInteger(repeat.day) || repeat.day < 1 || repeat.day > 31) return [];
+    const [lastYear, lastMonth] = repeat.last.split('-').map(Number);
+    const [todayYear, todayMonth] = today.slice(0, 7).split('-').map(Number);
+    let year = lastYear, month = lastMonth;
+    const out = [];
+    while (year < todayYear || (year === todayYear && month < todayMonth)) {
+      month++;
+      if (month === 13) { month = 1; year++; }
+      const finalDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      const day = Math.min(repeat.day, finalDay);
+      const date = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+      if (date <= today) out.push(date);
+    }
+    // Include this month only when its scheduled day has already arrived.
+    if (year === todayYear && month === todayMonth) {
+      const finalDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      const day = Math.min(repeat.day, finalDay);
+      const date = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
+      if (date <= today) out.push(date);
+    }
+    return out;
+  },
   // Largest-remainder split: the shares always add up to the total.
   split(total, weights) {
     const W = BigInt(weights.reduce((a, b) => a + b, 0)), T = BigInt(total);
