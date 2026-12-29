@@ -24,3 +24,5 @@ assert.deepStrictEqual(M.adjust(1000, [100, 0, 0]), [400, 300, 300]);
 assert.strictEqual(M.adjust(100, [101, 0]), null);
 assert.deepStrictEqual(M.balances(3, [{ pd: [600, 400, 0], s: [334, 333, 333] }]), [266, 67, -333]);
 console.log('Multiple payer and adjustment tests passed');
+assert.deepStrictEqual(M.due({ last: '2026-12', day: 31 }, '2027-03-15'), ['2027-01-31', '2027-02-28']);
+console.log('Monthly repeat tests passed');
