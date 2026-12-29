@@ -11,6 +11,8 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: npm install
       - run: npm test
+      - name: Bundle Appwrite Web SDK
+        run: npm run build:appwrite
       - name: Build
         run: |
           F=node_modules/@fontsource-variable
