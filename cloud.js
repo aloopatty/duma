@@ -92,7 +92,7 @@ T.account=()=>{
     try{token=await auth.createEmailToken({userId:Appwrite.ID.unique(),email});$('#cd').hidden=false;tell('Check your email for the code.')}catch(e){tell(e.message)}};
   $('#vf').onclick=async()=>{try{
     await auth.deleteSession({sessionId:'current'}).catch(()=>{});
-    await auth.createSession({userId:token.userId,secret:$('#otp').value.trim()});
+    await auth.createSession({tokenId:token.$id,secret:$('#otp').value.trim()});
     const u=await auth.get();if(!u.name)await auth.updateName({name:db.me}).catch(()=>{});
     db.user=u.email;store();tell('Syncing…');await sync();T.account()}catch(e){tell(e.message)}};
 };
