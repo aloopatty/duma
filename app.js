@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const db=JSON.parse(localStorage.even2||'{"me":"","cur":"₹","groups":[],"log":[]}');
-const save=()=>localStorage.even2=JSON.stringify(db);
+let save=()=>localStorage.even2=JSON.stringify(db);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const money=(c,n)=>{const[w,f]=M.fmt(Math.abs(n)).split('.');return c+Number(w).toLocaleString(c==='₹'?'en-IN':'en-US')+'.'+f};
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -134,7 +134,7 @@ function expense(g,i){
   splitRows();payRows();
   $('#ok').onclick=()=>{const c=calc(),d=$('#d').value.trim();if(!c)return;if(!d)return say('Add a description.');
     const item={...c,d,cat:cat(d),date:$('#dt').value||today()};
-    if(i===null)g.x.push(item);else g.x[i]=item;
+    if(i===null)g.x.push(item);else g.x[i]={...item,id:g.x[i].id};
     log(`You ${i===null?'added':'updated'} “${d}” in “${g.n}”`,item.cat,g.c,item.pd[0]-item.s[0]);save();history.back()};
   if(i!==null)$('#rm').onclick=()=>{if(confirm('Delete this expense?')){g.x.splice(i,1);log(`You deleted “${e.d}” from “${g.n}”`,e.cat);save();history.back()}};
 }
@@ -153,10 +153,10 @@ function settleUp(g){
 function balancesView(g){
   const b=bal(g);
   shell('Balances',g.m.map((m,j)=>row(av(name(g,j)),esc(name(g,j)),'',b[j]?amt(b[j]>0?'to receive':'to pay',g.c,b[j]):flat)).join('')+
-  `<label>Add a friend<input id="nm" placeholder="Name"></label><p id="msg" class="mut pad"></p><button id="ok">Add to group</button><button class="ghost" id="rm">Delete group</button>`);
+  `<label>Add a friend<input id="nm" placeholder="Name"></label><p id="msg" class="mut pad"></p><button id="ok">Add to group</button><button class="ghost" id="rm">Leave group</button>`);
   $('#ok').onclick=()=>{const n=$('#nm').value.trim();if(!n||g.m.some(m=>m.toLowerCase()===n.toLowerCase()))return say('Enter a new name.');
     g.m.push(n);log(`You added ${n} to “${g.n}”`,g.t);save();balancesView(g)};
-  $('#rm').onclick=()=>{if(confirm('Delete this group and all its expenses?')){db.groups.splice(db.groups.indexOf(g),1);save();history.go(-2)}};
+  $('#rm').onclick=()=>{if(confirm('Leave this group? It will be removed from this phone.')){db.groups.splice(db.groups.indexOf(g),1);save();history.go(-2)}};
 }
 
 function welcome(){
