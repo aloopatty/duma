@@ -1,4 +1,4 @@
-const assert = require('assert'), M = require('./www/money.js');
+const assert = require('assert'), M = require('./money.js');
 assert.deepStrictEqual(M.split(10000, [1, 1, 1]), [3334, 3333, 3333]);
 assert.deepStrictEqual(M.split(100, [3333, 3333, 3334]), [33, 33, 34]);
 assert.strictEqual(M.parse('0.29'), 29);

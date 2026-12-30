@@ -1,28 +1,48 @@
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
-        with: { node-version: 22 }
+        with:
+          node-version: 22
+          cache: npm
       - uses: actions/setup-java@v5
-        with: { distribution: temurin, java-version: 21 }
-      - run: npm install
-      - run: npm test
-      - name: Build
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install dependencies
+        run: npm install
+      - name: Check application source and money logic
+        run: npm test
+      - name: Build Appwrite browser SDK
+        run: npm run build:appwrite
+      - name: Stage the actual application source for Capacitor
+        run: |
+          cp index.html app.js money.js personal.js cloud.js www/
+          test -s www/appwrite.bundle.js
+          node --check www/app.js
+          node --check www/personal.js
+          node --check www/cloud.js
+      - name: Build Android APK
         run: |
           F=node_modules/@fontsource-variable
-          cp $F/source-serif-4/files/source-serif-4-latin-wght-normal.woff2 www/serif.woff2
-          cp $F/inter/files/inter-latin-wght-normal.woff2 www/sans.woff2
+          cp "$F/source-serif-4/files/source-serif-4-latin-wght-normal.woff2" www/serif.woff2
+          cp "$F/inter/files/inter-latin-wght-normal.woff2" www/sans.woff2
           npx cap add android
-          # Keep the custom XML splash resource; remove Capacitor's same-named PNG to avoid a resource collision.
           rm -f android/app/src/main/res/drawable/splash.png
           cp -r res/. android/app/src/main/res/
-          cd android && chmod +x gradlew && ./gradlew assembleDebug
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Verify APK output
+        run: test -s android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v6
         with:
-          name: Even-apk
+          name: Duma-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
