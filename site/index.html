@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Open in Even</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:14px;padding:24px;text-align:center;background:#faf9f5;color:#141413;font:16px system-ui}h1{font:500 30px Georgia,serif;margin:0}a{display:block;padding:14px 28px;border-radius:12px;background:#75628f;color:#fff;text-decoration:none}</style></head>
+<body><h1 id="h">Join on Even</h1><p id="p">Open the invite in the Even app.</p><a id="o">Open Even</a>
+<script>
+const q=new URLSearchParams(location.search),c=(q.get('c')||'').replace(/[^\w-]/g,''),auth=q.has('auth');
+const target=auth?'even://auth?'+q:'even://join/'+c;
+if(auth){h.textContent='Signing you in';p.textContent='Tap below to return to Even.'}
+else p.textContent='Invite code: '+c+'. Install Even first if you don’t have it.';
+o.href=target;location.href=target;
+</script></body></html>

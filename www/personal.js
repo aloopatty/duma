@@ -2,6 +2,9 @@ const P=db.p=Object.assign({tx:[],budget:0,cb:{},rec:[],goals:[],shares:true},db
 Object.assign(I,{wallet:'M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2h12M16 14h2',cart:'M3 4h2l2 11h11l2-8H6M9 20h.01M17 20h.01',heart:'M12 20l-8-8a5 5 0 017-7l1 1 1-1a5 5 0 017 7z',book:'M4 5a3 3 0 013-2h13v16H7a3 3 0 00-3 2zM4 5v16',bag:'M5 8h14l-1 13H6zM9 8a3 3 0 016 0',bolt:'M13 2L4 14h7l-1 8 9-12h-7z'});
 const EXP={Food:'food',Groceries:'cart',Transport:'car',Rent:'home',Bills:'bolt',Shopping:'bag',Health:'heart',Fun:'ticket',Education:'book',Other:'bill'};
 const INC={Salary:'cash',Allowance:'wallet',Freelance:'bag',Gift:'heart',Other:'bill'};
+const RULES={e:{Food:/\b(food|dinner|lunch|breakfast|chai|tea|coffee|lassi|snacks?|pizza|biryani|restaurant|swiggy|zomato|mess|canteen)\b/i,Groceries:/grocer|vegetable|\bmilk\b|fruit|blinkit|zepto/i,Transport:/\b(auto|cab|taxi|uber|ola|rapido|bus|train|metro|flight|fuel|petrol|diesel|parking)\b/i,Rent:/\b(rent|hostel|pg|room)\b/i,Bills:/\bbills?\b|recharge|wifi|internet|electricity|subscription|netflix|spotify/i,Shopping:/shopping|amazon|flipkart|myntra|clothes|shoes/i,Health:/medicine|doctor|pharmacy|\bgym\b|hospital/i,Fun:/movie|ticket|\bgame|party/i,Education:/book|course|\bfees?\b|exam|tuition|stationery/i},
+i:{Salary:/salary|stipend/i,Allowance:/allowance|pocket|\b(mom|dad)\b/i,Freelance:/freelance|client|project/i,Gift:/gift|birthday/i}};
+const detect=(type,note)=>Object.keys(RULES[type]).find(c=>RULES[type][c].test(note));
 const PAY=['UPI','Cash','Card','Bank'].map(x=>[x,x]);
 const FROM={food:'Food',car:'Transport',fuel:'Transport',home:'Rent',ticket:'Fun'};
 let pm=today().slice(0,7),query='';
@@ -24,17 +27,17 @@ personal(){
   const prev=sum(all.filter(t=>t.date.startsWith(shift(pm,-1))&&(!current||t.date.slice(8)<=now.slice(8))),'e');
   const days=new Date(+pm.slice(0,4),+pm.slice(5),0).getDate()-+now.slice(8)+1;
   const tip=left<0?`Over budget by ${money(db.cur,left)}`:current?`${money(db.cur,Math.floor(left/days))} a day for ${days} days`:`${money(db.cur,left)} under budget`;
-  const cats=Object.keys(EXP).map(c=>[c,sum(list.filter(t=>t.cat===c),'e')]).filter(([c,v])=>v||P.cb[c]).sort((a,b)=>b[1]-a[1]);
+  const cats=[...new Set([...Object.keys(EXP),...list.filter(t=>t.type==='e').map(t=>t.cat)])].map(c=>[c,sum(list.filter(t=>t.cat===c),'e')]).filter(([c,v])=>v||P.cb[c]).sort((a,b)=>b[1]-a[1]);
   shell('Personal',`<div class="month"><button class="ghost" id="prev" aria-label="Previous month">‹</button><b>${monthName(pm)}</b><button class="ghost" id="next" aria-label="Next month">›</button></div>
   <section class="card">Spent<p class="sum">${money(db.cur,spent)}</p>${P.budget?meter(spent,P.budget)+`<div class="legend"><span>${tip}</span><span>of ${money(db.cur,P.budget)}</span></div>`:''}<div class="legend"><span>Income ${money(db.cur,income)}</span><span>${income<spent?'Short by':'Saved'} ${money(db.cur,income-spent)}</span></div></section>
   ${prev?`<p class="mut pad">${spent>prev?'Up':'Down'} ${Math.round(Math.abs(spent-prev)*100/prev)}% from ${current?'this point in ':''}${monthName(shift(pm,-1))}.</p>`:''}
   <div class="chips"><a class="btn ghost" href="#budget">Budgets</a><a class="btn ghost" href="#rec">Repeats</a><a class="btn ghost" href="#goals">Goals</a></div>
-  ${cats.length?'<h2>Where it went</h2>':''}${cats.map(([c,v])=>row(tile(EXP[c]),c,meter(v,P.cb[c]||spent),`<strong>${money(db.cur,v)}</strong>${P.cb[c]?'of '+money(db.cur,P.cb[c]):''}`)).join('')}
+  ${cats.length?'<h2>Where it went</h2>':''}${cats.map(([c,v])=>row(tile(EXP[c]),esc(c),meter(v,P.cb[c]||spent),`<strong>${money(db.cur,v)}</strong>${P.cb[c]?'of '+money(db.cur,P.cb[c]):''}`)).join('')}
   <h2>Transactions</h2><input id="q" placeholder="Search note, category or payment" value="${esc(query)}"><div id="txs"></div>`,'personal');
   const draw=()=>{const q=query.toLowerCase();let day='';
     $('#txs').innerHTML=list.filter(t=>`${t.note} ${t.cat} ${t.pay||''}`.toLowerCase().includes(q)).map(t=>{
       const head=t.date===day?'':`<h2>${new Date((day=t.date)+'T00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'})}</h2>`;
-      return head+row(tile(icon(t)),esc(t.note||t.cat),`${t.cat}${t.pay?', '+t.pay:''}`,`<strong class="${t.type==='i'?'pos':''}">${t.type==='i'?'+':''}${money(db.cur,t.a)}</strong>`,t.href)}).join('')||empty(list.length?'Nothing matches that search.':'No entries this month. Tap Add to record one.')};
+      return head+row(tile(icon(t)),esc(t.note||t.cat),`${esc(t.cat)}${t.pay?', '+t.pay:''}`,`<strong class="${t.type==='i'?'pos':''}">${t.type==='i'?'+':''}${money(db.cur,t.a)}</strong>`,t.href)}).join('')||empty(list.length?'Nothing matches that search.':'No entries this month. Tap Add to record one.')};
   draw();
   $('#q').oninput=x=>{query=x.target.value;draw()};
   $('#prev').onclick=()=>{pm=shift(pm,-1);T.personal()};
@@ -43,12 +46,16 @@ personal(){
 tx(){
   const id=location.hash.split('/')[1],old=P.tx.find(t=>String(t.id)===id);
   const t=old||{type:'e',a:0,cat:'Food',note:'',pay:'UPI',date:today()};
-  shell(old?'Edit entry':'New entry',`${seg('ty',[['e','Expense'],['i','Income']],t.type)}<div class="amount"><span>${db.cur}</span><input id="a" inputmode="decimal" placeholder="0.00" value="${t.a?M.fmt(t.a):''}"></div><h2>Category</h2><div id="cats"></div><label>Note<input id="n" placeholder="Optional" value="${esc(t.note)}"></label><h2>Paid with</h2>${seg('pw',PAY,t.pay)}<label>Date<input type="date" id="dt" value="${t.date}"></label>${old?'':'<label class="row"><div>Repeat every month</div><input type="checkbox" id="rp"></label>'}<p id="msg" class="mut pad"></p><button id="ok">Save</button>${old?'<button class="ghost" id="rm">Delete</button>':''}`);
-  const cats=()=>{const set=$('#ty').value==='i'?INC:EXP,was=$('#ct')?$('#ct').value:t.cat;
-    $('#cats').innerHTML=seg('ct',Object.entries(set).map(([c,i])=>[c,ic(i)+c]),set[was]?was:Object.keys(set)[0]);wire('ct')};
-  wire('ty',cats);wire('pw');cats();
+  shell(old?'Edit entry':'New entry',`${seg('ty',[['e','Expense'],['i','Income']],t.type)}<div class="amount"><span>${db.cur}</span><input id="a" inputmode="decimal" placeholder="0.00" value="${t.a?M.fmt(t.a):''}"></div><label>What was it?<input id="n" placeholder="e.g. Auto to college" value="${esc(t.note)}"></label><h2>Category</h2><div id="cats"></div><input id="cn" maxlength="30" placeholder="Name this category"><h2>Paid with</h2>${seg('pw',PAY,t.pay)}<label>Date<input type="date" id="dt" value="${t.date}"></label>${old?'':'<label class="row"><div>Repeat every month</div><input type="checkbox" id="rp"></label>'}<p id="msg" class="mut pad"></p><button id="ok">Save</button>${old?'<button class="ghost" id="rm">Delete</button>':''}`);
+  let other=!!old&&t.cat!==detect(t.type,t.note);
+  $('#cn').value=other&&t.cat!=='Other'?t.cat:'';
+  const found=()=>detect($('#ty').value,$('#n').value);
+  const cats=()=>{const f=found(),set=$('#ty').value==='i'?INC:EXP,v=f&&!other?'auto':'other';
+    $('#cats').innerHTML=seg('ct',[...(f?[['auto',ic(set[f])+f]]:[]),['other',ic('bill')+'Other']],v);
+    wire('ct',()=>{other=$('#ct').value==='other';$('#cn').hidden=!other});$('#cn').hidden=v==='auto'};
+  wire('ty',cats);wire('pw');cats();$('#n').oninput=cats;
   $('#ok').onclick=()=>{const a=M.parse($('#a').value);if(!a)return say('Enter an amount above zero.');
-    const item={id:old?old.id:Date.now(),type:$('#ty').value,a,cat:$('#ct').value,note:$('#n').value.trim(),pay:$('#pw').value,date:$('#dt').value||today()};
+    const item={id:old?old.id:Date.now(),type:$('#ty').value,a,cat:$('#ct').value==='auto'?found():$('#cn').value.trim()||'Other',note:$('#n').value.trim(),pay:$('#pw').value,date:$('#dt').value||today()};
     if(old)P.tx[P.tx.indexOf(old)]=item;
     else{P.tx.push(item);if($('#rp').checked)P.rec.push({...item,day:+item.date.slice(8),last:item.date.slice(0,7)})}
     pm=item.date.slice(0,7);save();history.back()};
@@ -75,13 +82,4 @@ goals(){
 }
 });
 
-const account=T.account;
-T.account=()=>{account.call(T);
-  $('main').insertAdjacentHTML('beforeend',`<h2>Your data</h2><button class="ghost" id="csv">Copy personal entries as CSV</button><button class="ghost" id="bk">Copy full backup</button><label>Restore<textarea id="rs" rows="3" placeholder="Paste a backup here"></textarea></label><button class="ghost" id="rb">Restore backup</button><p id="msg" class="mut pad"></p>`);
-  const copy=text=>navigator.clipboard.writeText(text).then(()=>say('Copied to clipboard.'),()=>say('Could not copy.'));
-  $('#csv').onclick=()=>copy(['date,type,category,amount,paid with,note',...entries().map(t=>[t.date,t.type==='i'?'income':'expense',t.cat,M.fmt(t.a),t.pay||'',`"${t.note.replace(/"/g,'""')}"`].join(','))].join('\n'));
-  $('#bk').onclick=()=>copy(JSON.stringify(db));
-  $('#rb').onclick=()=>{try{const d=JSON.parse($('#rs').value);if(!d.me||!Array.isArray(d.groups)||!Array.isArray(d.log))throw 0;
-    if(confirm('Replace everything on this phone with this backup?')){localStorage.even2=JSON.stringify(d);location.reload()}}catch{say('That is not an Even backup.')}};
-};
 repeat();render();

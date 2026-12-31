@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const db=JSON.parse(localStorage.even2||'{"me":"","cur":"₹","groups":[],"log":[]}');
-const save=()=>localStorage.even2=JSON.stringify(db);
+let save=()=>localStorage.even2=JSON.stringify(db);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const money=(c,n)=>{const[w,f]=M.fmt(Math.abs(n)).split('.');return c+Number(w).toLocaleString(c==='₹'?'en-IN':'en-US')+'.'+f};
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -38,9 +38,9 @@ const faces=g=>`<span class="stack">${g.m.slice(0,5).map((m,j)=>person(g,j)).joi
 const seg=(id,list,cur)=>`<div class="seg" data-for="${id}">${list.map(([v,t])=>`<button data-v="${v}"${String(v)===String(cur)?' class="on"':''}>${t}</button>`).join('')}</div><input type="hidden" id="${id}" value="${cur}">`;
 const wire=(id,fn)=>$$(`[data-for="${id}"] button`).forEach(b=>b.onclick=()=>{$('#'+id).value=b.dataset.v;$$(`[data-for="${id}"] button`).forEach(x=>x.classList.toggle('on',x===b));if(fn)fn()});
 function shell(title,body,tab){
-  const tabs=[['groups','groups'],['friends','user'],['activity','activity'],['account','account']];
+  const tabs=[['groups','groups'],['personal','wallet'],['friends','user'],['activity','activity'],['account','account']];
   $('#app').innerHTML=`<header>${tab?'':`<a class="ib" onclick="history.back()">${ic('back')}</a>`}<h1>${title}</h1></header><main>${body}</main>`+
-  (tab?`${tab==='account'?'':`<a class="fab" href="#add">${ic('plus')}Add expense</a>`}<nav>${tabs.map(([t,i])=>`<a href="#${t}"${t===tab?' class="on"':''}>${ic(i)}${t[0].toUpperCase()+t.slice(1)}</a>`).join('')}</nav>`:'');
+  (tab?`${tab==='account'?'':`<a class="fab" href="#${tab==='personal'?'tx':'add'}">${ic('plus')}Add expense</a>`}<nav>${tabs.map(([t,i])=>`<a href="#${t}"${t===tab?' class="on"':''}>${ic(i)}${t[0].toUpperCase()+t.slice(1)}</a>`).join('')}</nav>`:'');
 }
 const overall=()=>{const t={};db.groups.forEach(g=>t[g.c]=(t[g.c]||0)+bal(g)[0]);
   const p=Object.entries(t).filter(e=>e[1]).map(([c,v])=>`${v>0?'you are owed':'you owe'} <span class="${v>0?'pos':'neg'}">${money(c,v)}</span>`);
@@ -62,7 +62,7 @@ friends(){const f={};db.groups.forEach(g=>{
   const list=Object.entries(f).map(([n,x])=>row(av(n),esc(n),esc(x.g.join(', ')),Object.entries(x.t).filter(e=>e[1]).map(([c,v])=>amt(v>0?'owes you':'you owe',c,v)).join('')||flat)).join('');
   shell('Friends',overall()+(list||empty('Friends appear here when you create a group.')),'friends')},
 activity(){shell('Activity',db.log.map(l=>row(tile(l.i),esc(l.text),new Date(l.at).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}),l.net?amt(l.net>0?'you get back':'you owe',l.c,l.net):'')).join('')||empty('Your expenses and payments will show up here.'),'activity')},
-account(){shell('Account',`${row(av(db.me),esc(db.me),'Your data stays on this phone')}<label>Your name<input id="nm" value="${esc(db.me)}"></label><label>Default currency<select id="cu">${opts(CUR,db.cur)}</select></label><button id="ok">Save changes</button>`,'account');
+account(){shell('Account',`${row(av(db.me),esc(db.me),'')}<label>Your name<input id="nm" value="${esc(db.me)}"></label><label>Default currency<select id="cu">${opts(CUR,db.cur)}</select></label><button id="ok">Save changes</button>`,'account');
   $('#ok').onclick=()=>{db.me=$('#nm').value.trim()||db.me;db.cur=$('#cu').value;save();T.account()}},
 new(){
   const picked=[],known=[...new Set(db.groups.flatMap(g=>g.m.slice(1)))];
@@ -134,7 +134,7 @@ function expense(g,i){
   splitRows();payRows();
   $('#ok').onclick=()=>{const c=calc(),d=$('#d').value.trim();if(!c)return;if(!d)return say('Add a description.');
     const item={...c,d,cat:cat(d),date:$('#dt').value||today()};
-    if(i===null)g.x.push(item);else g.x[i]=item;
+    if(i===null)g.x.push(item);else g.x[i]={...item,id:g.x[i].id};
     log(`You ${i===null?'added':'updated'} “${d}” in “${g.n}”`,item.cat,g.c,item.pd[0]-item.s[0]);save();history.back()};
   if(i!==null)$('#rm').onclick=()=>{if(confirm('Delete this expense?')){g.x.splice(i,1);log(`You deleted “${e.d}” from “${g.n}”`,e.cat);save();history.back()}};
 }
@@ -153,10 +153,10 @@ function settleUp(g){
 function balancesView(g){
   const b=bal(g);
   shell('Balances',g.m.map((m,j)=>row(av(name(g,j)),esc(name(g,j)),'',b[j]?amt(b[j]>0?'to receive':'to pay',g.c,b[j]):flat)).join('')+
-  `<label>Add a friend<input id="nm" placeholder="Name"></label><p id="msg" class="mut pad"></p><button id="ok">Add to group</button><button class="ghost" id="rm">Delete group</button>`);
+  `<label>Add a friend<input id="nm" placeholder="Name"></label><p id="msg" class="mut pad"></p><button id="ok">Add to group</button><button class="ghost" id="rm">Leave group</button>`);
   $('#ok').onclick=()=>{const n=$('#nm').value.trim();if(!n||g.m.some(m=>m.toLowerCase()===n.toLowerCase()))return say('Enter a new name.');
     g.m.push(n);log(`You added ${n} to “${g.n}”`,g.t);save();balancesView(g)};
-  $('#rm').onclick=()=>{if(confirm('Delete this group and all its expenses?')){db.groups.splice(db.groups.indexOf(g),1);save();history.go(-2)}};
+  $('#rm').onclick=()=>{if(confirm('Leave this group? It will be removed from this phone.')){db.groups.splice(db.groups.indexOf(g),1);save();history.go(-2)}};
 }
 
 function welcome(){

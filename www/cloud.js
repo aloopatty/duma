@@ -1,5 +1,6 @@
 // Sign-in, sync and invites (Appwrite).
-const aw=new Appwrite.Client().setEndpoint('https://sgp.cloud.appwrite.io/v1').setProject('6b3117d80022b9e9b2c3');
+const API='https://sgp.cloud.appwrite.io/v1',PID='6b3117d80022b9e9b2c3',SITE='https://even-join.appwrite.network';
+const aw=new Appwrite.Client().setEndpoint(API).setProject(PID);
 const auth=new Appwrite.Account(aw),fns=new Appwrite.Functions(aw);
 db.base=db.base||{};
 const uuid=()=>crypto.randomUUID();
@@ -74,12 +75,40 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
 setInterval(()=>{if(!document.hidden)sync()},30000);
 
 function signOut(){db.user=null;db.groups=db.groups.filter(g=>!g.cloud);db.base={};delete db.pbase;store();T.account()}
-const baseAccount=T.account;
+function google(){
+  const n=uuid();localStorage.evenNonce=n;const back=encodeURIComponent(`${SITE}/?auth=${n}`);
+  location.href=`${API}/account/tokens/oauth2/google?project=${PID}&success=${back}&failure=${back}%26fail%3D1`;
+}
+async function signedIn(){
+  const u=await auth.get();db.me=db.me||u.name||u.email.split('@')[0];
+  if(!u.name)await auth.updateName({name:db.me}).catch(()=>{});
+  db.user=u.email;const code=db.pending;delete db.pending;store();
+  if(code)location.hash='#join/'+code;else render();
+  await sync();if(route()==='account')T.account();
+}
+let lastLink;
+async function openLink(url){
+  const m=String(url).match(/^even:\/\/(join|auth)\/?([^?]*)\??(.*)$/);
+  if(!m||url===lastLink)return;lastLink=url;
+  if(m[1]==='join'){location.hash='#join/'+encodeURIComponent(m[2]);return}
+  const q=new URLSearchParams(m[3]);
+  if(q.get('auth')!==localStorage.evenNonce||q.get('fail'))return alert('Google sign-in did not finish. Please try again.');
+  delete localStorage.evenNonce;
+  try{await auth.deleteSession({sessionId:'current'}).catch(()=>{});await auth.createSession({userId:q.get('userId'),secret:q.get('secret')});await signedIn()}catch(e){alert(e.message)}
+}
+const item=(id,label,hint,cls='')=>`<button class="item ${cls}" id="${id}"><span>${label}</span><small>${hint}</small></button>`;
 T.account=()=>{
-  baseAccount.call(T);
-  $('main').insertAdjacentHTML('afterbegin',db.user
-    ?`<h2>Sync</h2><p class="mut pad">Signed in as ${esc(db.user)}.${db.synced?' Last synced at '+new Date(db.synced).toLocaleTimeString()+'.':''} ${esc(db.err||'')}</p><button id="sy">Sync now</button><button class="ghost" id="so">Sign out</button><button class="ghost" id="da">Delete account</button>`
-    :`<h2>Sync and share</h2><p class="mut pad">Sign in with your email to share groups with friends and keep your data across phones.</p><label>Email<input id="em" type="email" placeholder="you@example.com"></label><button id="sc">Email me a code</button><div id="cd" hidden><label>Code from the email<input id="otp" inputmode="numeric" autocomplete="one-time-code"></label><button id="vf">Verify and sync</button></div><p id="am" class="mut pad"></p>`);
+  const who=db.user?db.user:'Not signed in';
+  shell('Account',`<section class="card who">${av(db.me)}<div><b>${esc(db.me)}</b><small>${esc(who)}</small></div></section>
+  ${db.user?`<h2>Sync</h2>${item('sy','Sync now',db.err?esc(db.err):db.synced?'Updated '+new Date(db.synced).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'')}`
+  :`<h2>Sign in</h2><button id="gg">Continue with Google</button><label>Or use your email<input id="em" type="email" placeholder="you@example.com"></label><button class="ghost" id="sc">Email me a code</button><div id="cd" hidden><label>Code from the email<input id="otp" inputmode="numeric" autocomplete="one-time-code"></label><button id="vf">Verify</button></div><p id="am" class="mut pad"></p>`}
+  <h2>Profile</h2><label>Display name<input id="nm" value="${esc(db.me)}"></label><label>Default currency<select id="cu">${opts(CUR,db.cur)}</select></label><button class="ghost" id="ok">Save profile</button>
+  <h2>Your data</h2>${item('csv','Export personal entries','CSV')}
+  ${db.user?`<h2>Account</h2>${item('so','Sign out','')}${item('da','Delete account','Permanent','neg')}`
+  :`${item('bk','Copy backup','')}<label>Restore from backup<input id="rs" placeholder="Paste backup"></label><button class="ghost" id="rb">Restore</button>`}<p id="msg" class="mut pad"></p>`,'account');
+  const copy=t=>navigator.clipboard.writeText(t).then(()=>say('Copied to clipboard.'),()=>say('Could not copy.'));
+  $('#ok').onclick=()=>{db.me=$('#nm').value.trim()||db.me;db.cur=$('#cu').value;save();if(db.user)auth.updateName({name:db.me}).catch(()=>{});T.account()};
+  $('#csv').onclick=()=>copy(['date,type,category,amount,paid with,note',...entries().map(t=>[t.date,t.type==='i'?'income':'expense',t.cat,M.fmt(t.a),t.pay||'',t.note].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','))].join('\n'));
   if(db.user){
     $('#sy').onclick=async()=>{await sync();T.account()};
     $('#so').onclick=async()=>{await auth.deleteSession({sessionId:'current'}).catch(()=>{});signOut()};
@@ -87,14 +116,15 @@ T.account=()=>{
       try{await call('deleteAccount');signOut()}catch(e){alert(e.message)}};
     return;
   }
+  $('#bk').onclick=()=>copy(JSON.stringify(db));
+  $('#rb').onclick=()=>{try{const d=JSON.parse($('#rs').value);if(!d.me||!Array.isArray(d.groups)||!Array.isArray(d.log))throw 0;
+    if(confirm('Replace everything on this phone with this backup?')){localStorage.even2=JSON.stringify(d);location.reload()}}catch{say('That is not an Even backup.')}};
   let token;const tell=t=>{$('#am').textContent=t};
+  $('#gg').onclick=google;
   $('#sc').onclick=async()=>{const email=$('#em').value.trim();if(!email)return tell('Enter your email.');tell('Sending…');
     try{token=await auth.createEmailToken({userId:Appwrite.ID.unique(),email});$('#cd').hidden=false;tell('Check your email for the code.')}catch(e){tell(e.message)}};
-  $('#vf').onclick=async()=>{try{
-    await auth.deleteSession({sessionId:'current'}).catch(()=>{});
-    await auth.createSession({userId:token.userId,secret:$('#otp').value.trim()});
-    const u=await auth.get();if(!u.name)await auth.updateName({name:db.me}).catch(()=>{});
-    db.user=u.email;store();tell('Syncing…');await sync();T.account()}catch(e){tell(e.message)}};
+  $('#vf').onclick=async()=>{try{await auth.deleteSession({sessionId:'current'}).catch(()=>{});
+    await auth.createSession({userId:token.userId,secret:$('#otp').value.trim()});await signedIn()}catch(e){tell(e.message)}};
 };
 const baseGroup=group;
 group=g=>{
@@ -105,23 +135,28 @@ group=g=>{
     const tell=t=>{$('#im').textContent=t};
     try{tell('Creating a code…');if(!g.cloud)await sync();
       const{code}=await call('invite',{gid:g.id});
-      const text=`Join “${g.n}” on Even: open the app, tap “Join a group” and enter ${code}`;
-      navigator.clipboard?.writeText(code).catch(()=>{});
-      $('#im').innerHTML=`Code <b>${esc(code)}</b> (copied, valid 7 days). <a href="https://wa.me/?text=${encodeURIComponent(text)}"><u>Send on WhatsApp</u></a>`;
+      const link=`${SITE}/?c=${code}`,text=`Join “${g.n}” on Even: ${link}\n(or enter code ${code} in the app)`;
+      navigator.clipboard?.writeText(link).catch(()=>{});
+      $('#im').innerHTML=`Link copied, valid for 7 days. <a href="https://wa.me/?text=${encodeURIComponent(text)}"><u>Send on WhatsApp</u></a><br>Code: <b>${esc(code)}</b>`;
     }catch(e){tell(e.message)}
   };
 };
 T.join=()=>{
-  if(!db.user){shell('Join a group','<p class="mut pad">Sign in first, then come back to join.</p><a class="btn" href="#account">Sign in</a>');return}
-  shell('Join a group','<label>Invite code<input id="jc" autocapitalize="off" autocomplete="off"></label><button id="jp">Find group</button><div id="jr"></div><p id="msg" class="mut pad"></p>');
-  $('#jp').onclick=async()=>{const code=$('#jc').value.trim();say('Looking…');
+  const linked=decodeURIComponent(location.hash.split('/')[1]||'');
+  if(!db.user){if(linked){db.pending=linked;store()}shell('Join a group','<p class="mut pad">Sign in to see the invite and join.</p><a class="btn" href="#account">Sign in</a>');return}
+  shell('Join a group',`<label>Invite code<input id="jc" autocapitalize="off" autocomplete="off" value="${esc(linked)}"></label><button id="jp">Find group</button><div id="jr"></div><p id="msg" class="mut pad"></p>`);
+  const find=async()=>{const code=$('#jc').value.trim();say('Looking…');
     try{const p=await call('preview',{code});say('');
-      $('#jr').innerHTML=`<h2>${esc(p.group)}</h2>`+(p.member?'<p class="mut pad">You are already in this group.</p>':
-        (p.open.length?'<p class="mut pad">Are you one of these people?</p>':'')+p.open.map(m=>`<button class="ghost" data-c="${esc(m.id)}">I’m ${esc(m.name)}</button>`).join('')+'<button data-c="">Join as myself</button>');
+      $('#jr').innerHTML=`<h2>You’re invited to</h2><p class="hero">${esc(p.group)}</p>`+(p.member?'<p class="mut pad">You are already in this group.</p>':
+        '<p class="mut pad">Do you want to join? Members will see your name and you will see the group’s expenses.</p>'+p.open.map(m=>`<button class="ghost" data-c="${esc(m.id)}">Yes, I’m ${esc(m.name)}</button>`).join('')+'<button data-c="">Yes, join as myself</button>')+'<a class="btn ghost" href="#">Not now</a>';
       $$('[data-c]').forEach(b=>b.onclick=async()=>{try{const{id}=await call('join',{code,memberId:b.dataset.c||null,me:db.me});
         history.replaceState(null,'','#');await sync();location.hash='#g/'+id}catch(e){say(e.message)}});
     }catch(e){say(e.message)}};
+  $('#jp').onclick=find;if(linked)find();
 };
 const baseHome=T.groups;
 T.groups=()=>{baseHome.call(T);$('main').insertAdjacentHTML('beforeend','<a class="btn ghost" href="#join">Join a group with a code</a>')};
+const App=window.Capacitor?.Plugins?.App;
+if(App){App.addListener('appUrlOpen',e=>openLink(e.url));
+  App.getLaunchUrl().then(r=>{if(r?.url&&sessionStorage.launched!==r.url){sessionStorage.launched=r.url;openLink(r.url)}})}
 render();sync();

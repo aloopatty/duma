@@ -8,25 +8,6 @@ const M = {
     const a = Math.abs(n);
     return (n < 0 ? '-' : '') + Math.floor(a / 100) + '.' + String(a % 100).padStart(2, '0');
   },
-  // Return scheduled monthly dates after the last processed month, through today.
-  // Short months are clamped (for example, day 31 becomes February 28/29).
-  due(repeat, today) {
-    if (!repeat || !/^\d{4}-\d{2}$/.test(repeat.last || '') ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(today || '') ||
-        !Number.isInteger(repeat.day) || repeat.day < 1 || repeat.day > 31) return [];
-    let [year, month] = repeat.last.split('-').map(Number);
-    const [todayYear, todayMonth] = today.slice(0, 7).split('-').map(Number);
-    const out = [];
-    while (year < todayYear || (year === todayYear && month < todayMonth)) {
-      month++;
-      if (month === 13) { month = 1; year++; }
-      const finalDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-      const day = Math.min(repeat.day, finalDay);
-      const date = year + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0');
-      if (date <= today) out.push(date);
-    }
-    return out;
-  },
   // Largest-remainder split: the shares always add up to the total.
   split(total, weights) {
     const W = BigInt(weights.reduce((a, b) => a + b, 0)), T = BigInt(total);
@@ -41,6 +22,17 @@ const M = {
   adjust(total, extra) {
     const rest = total - extra.reduce((a, b) => a + b, 0);
     return rest < 0 ? null : M.split(rest, extra.map(() => 1)).map((v, i) => v + extra[i]);
+  },
+  // Dates a monthly repeat falls due after rule.last; short months use their last day.
+  due(rule, today) {
+    let [y, m] = rule.last.split('-').map(Number);
+    const out = [], two = v => String(v).padStart(2, '0');
+    for (;;) {
+      if (++m > 12) { m = 1; y++; }
+      const date = `${y}-${two(m)}-${two(Math.min(rule.day, new Date(y, m, 0).getDate()))}`;
+      if (date > today) return out;
+      out.push(date);
+    }
   },
   balances(n, items) {
     const b = Array(n).fill(0);
