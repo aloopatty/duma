@@ -93,8 +93,9 @@ async function openLink(url){
   if(m[1]==='join'){location.hash='#join/'+encodeURIComponent(m[2]);return}
   const q=new URLSearchParams(m[3]);
   if(q.get('auth')!==localStorage.evenNonce||q.get('fail'))return alert('Google sign-in did not finish. Please try again.');
+  if(!q.get('tokenId')||!q.get('secret'))return alert('Google sign-in returned incomplete credentials. Please check the Appwrite OAuth redirect configuration and try again.');
   delete localStorage.evenNonce;
-  try{await auth.deleteSession({sessionId:'current'}).catch(()=>{});await auth.createSession({userId:q.get('userId'),secret:q.get('secret')});await signedIn()}catch(e){alert(e.message)}
+  try{await auth.deleteSession({sessionId:'current'}).catch(()=>{});await auth.createSession({tokenId:q.get('tokenId'),secret:q.get('secret')});await signedIn()}catch(e){alert(e.message)}
 }
 const item=(id,label,hint,cls='')=>`<button class="item ${cls}" id="${id}"><span>${label}</span><small>${hint}</small></button>`;
 T.account=()=>{
@@ -124,7 +125,9 @@ T.account=()=>{
   $('#sc').onclick=async()=>{const email=$('#em').value.trim();if(!email)return tell('Enter your email.');tell('Sending…');
     try{token=await auth.createEmailToken({userId:Appwrite.ID.unique(),email});$('#cd').hidden=false;tell('Check your email for the code.')}catch(e){tell(e.message)}};
   $('#vf').onclick=async()=>{try{await auth.deleteSession({sessionId:'current'}).catch(()=>{});
-    await auth.createSession({userId:token.userId,secret:$('#otp').value.trim()});await signedIn()}catch(e){tell(e.message)}};
+    if(!token?.$id)return tell('Request a new email code first.');
+    const secret=$('#otp').value.trim();if(!secret)return tell('Enter the code from your email.');
+    await auth.createSession({tokenId:token.$id,secret});await signedIn()}catch(e){tell(e.message)}};
 };
 const baseGroup=group;
 group=g=>{
