@@ -1,23 +1,40 @@
 name: Build APK
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Unpack
+        run: |
+          if [ -f even-v6.zip ]; then
+            unzip -o -q even-v6.zip -x '.github/*'
+            rm -f even-v6.zip app.js cloud.js index.html main.js money.js personal.js build-apk.yml "package (1).json"
+            git config user.name actions
+            git config user.email actions@users.noreply.github.com
+            git add -A
+            git commit -qm "Unpack v6"
+            git push
+          fi
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - uses: actions/setup-java@v5
         with: { distribution: temurin, java-version: 21 }
       - run: npm install
       - run: npm test
+      - uses: actions/cache@v5
+        with: { path: ~/.android/debug.keystore, key: even-debug-keystore }
       - name: Build
         run: |
           F=node_modules/@fontsource-variable
           cp $F/source-serif-4/files/source-serif-4-latin-wght-normal.woff2 www/serif.woff2
           cp $F/inter/files/inter-latin-wght-normal.woff2 www/sans.woff2
+          cp node_modules/appwrite/dist/iife/sdk.js www/appwrite.js
           npx cap add android
-          # Keep the custom XML splash resource; remove Capacitor's same-named PNG to avoid a resource collision.
+          sed -i '0,/<\/intent-filter>/s##</intent-filter><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="even"/></intent-filter>#' android/app/src/main/AndroidManifest.xml
+          grep -q 'android:scheme="even"' android/app/src/main/AndroidManifest.xml
           rm -f android/app/src/main/res/drawable/splash.png
           cp -r res/. android/app/src/main/res/
           cd android && chmod +x gradlew && ./gradlew assembleDebug
