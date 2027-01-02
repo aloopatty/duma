@@ -20,7 +20,7 @@ const person=(gid,id,name,user_id=null,role='member')=>op('create','members',id,
 const view=async id=>{
 const[row,ms,xs,ss]=await Promise.all([find('groups',id),members(id),list('expenses',Query.equal('group_id',id),Query.isNull('deleted_at')),list('expense_shares',Query.equal('group_id',id))]);
 const me=mine(ms),order=[me,...ms.filter(m=>m!==me)];
-return{id,cloud:true,n:row.name,t:row.type,c:row.currency,ids:order.map(m=>m.$id),m:order.map(m=>m===me?'You':m.name),x:xs.map(e=>{
+return{id,cloud:true,n:row.name,t:row.type,c:row.currency,owner:row.created_by===uid,k:order.map(m=>m===me?null:m.user_id||null),ids:order.map(m=>m.$id),m:order.map(m=>m===me?'You':m.name),x:xs.map(e=>{
 const sh=order.map(m=>ss.find(s=>s.expense_id===e.$id&&s.member_id===m.$id)||{}),pd=sh.map(s=>Number(s.paid||0)),inp=sh.map(s=>JSON.parse(s.input||'["",""]'));
 const x={id:e.$id,d:e.description,a:Number(e.amount),cat:e.category,date:e.spent_on.slice(0,10),pd,s:sh.map(s=>Number(s.owed||0))};
 return e.kind==='payment'?{...x,pay:1}:{...x,k:e.split_type,r:inp.map(i=>i[0]),pr:inp.map(i=>i[1]),p:pd.filter(Boolean).length>1?'m':String(pd.findIndex(Boolean))}})}};
@@ -44,6 +44,9 @@ if(!mine(ms)){const claim=ms.find(m=>m.$id===b.memberId&&!m.user_id&&!m.left_at)
 await commit([was?op('update','members',was.$id,{left_at:null}):claim?op('update','members',claim.$id,{user_id:uid}):person(i.group_id,ID.unique(),b.me,uid),op('update','invites',i.$id,{uses:i.uses+1})])}
 return res.json({id:i.group_id})}
 case'leave':{const me=mine(await members(g));if(me)await commit([op('update','members',me.$id,{left_at:iso()})]);return res.json({})}
+case'deleteGroup':{const row=await find('groups',g);if(!row)return res.json({});if(row.created_by!==uid)fail('Only the person who created the group can delete it',403);
+for(const t of['expense_shares','expenses','invites','activity','members'])for(const r of await list(t,Query.equal('group_id',g)))await db.deleteRow({databaseId:D,tableId:t,rowId:r.$id});
+await db.deleteRow({databaseId:D,tableId:'groups',rowId:g});return res.json({})}
 case'personal':{const row=await find('personal_settings',uid);if(b.data!==undefined)await db.upsertRow({databaseId:D,tableId:'personal_settings',rowId:uid,data:{user_id:uid,data:String(b.data),updated_at:iso()}});return res.json({data:row?.data??null})}
 case'deleteAccount':{for(const m of await list('members',Query.equal('user_id',uid)))await db.updateRow({databaseId:D,tableId:'members',rowId:m.$id,data:{user_id:null,name:'Former member',left_at:iso()}});await db.deleteRow({databaseId:D,tableId:'personal_settings',rowId:uid}).catch(()=>{});await new Users(client).delete({userId:uid});return res.json({})}
 default:fail('Unknown action')}

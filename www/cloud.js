@@ -72,7 +72,7 @@ function sync(){
 const baseSave=save;save=()=>{baseSave();setTimeout(sync,400)};
 addEventListener('online',sync);addEventListener('hashchange',()=>setTimeout(sync,50));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
-setInterval(()=>{if(!document.hidden)sync()},30000);
+setInterval(()=>{if(!document.hidden)sync()},15000);
 
 function signOut(){db.user=null;db.groups=db.groups.filter(g=>!g.cloud);db.base={};delete db.pbase;store();T.account()}
 function google(){
@@ -101,7 +101,7 @@ const item=(id,label,hint,cls='')=>`<button class="item ${cls}" id="${id}"><span
 T.account=()=>{
   const who=db.user?db.user:'Not signed in';
   shell('Account',`<section class="card who">${av(db.me)}<div><b>${esc(db.me)}</b><small>${esc(who)}</small></div></section>
-  ${db.user?`<h2>Sync</h2>${item('sy','Sync now',db.err?esc(db.err):db.synced?'Updated '+new Date(db.synced).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'')}`
+  ${db.user?`<h2>Sync</h2>${item('sy','Auto sync is on',db.err?esc(db.err):db.synced?'Updated '+new Date(db.synced).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'')}`
   :`<h2>Sign in</h2><button id="gg">Continue with Google</button><label>Or use your email<input id="em" type="email" placeholder="you@example.com"></label><button class="ghost" id="sc">Email me a code</button><div id="cd" hidden><label>Code from the email<input id="otp" inputmode="numeric" autocomplete="one-time-code"></label><button id="vf">Verify</button></div><p id="am" class="mut pad"></p>`}
   <h2>Profile</h2><label>Display name<input id="nm" value="${esc(db.me)}"></label><label>Default currency<select id="cu">${opts(CUR,db.cur)}</select></label><button class="ghost" id="ok">Save profile</button>
   <h2>Your data</h2>${item('csv','Export personal entries','CSV')}
@@ -129,26 +129,11 @@ T.account=()=>{
     const secret=$('#otp').value.trim();if(!secret)return tell('Enter the code from your email.');
     await auth.createSession({tokenId:token.$id,secret});await signedIn()}catch(e){tell(e.message)}};
 };
-const baseGroup=group;
-group=g=>{
-  baseGroup(g);
-  $('main .chips').insertAdjacentHTML('afterend','<button class="ghost" id="iv">Invite friends</button><p id="im" class="mut pad"></p>');
-  $('#iv').onclick=async()=>{
-    if(!db.user)return location.hash='#account';
-    const tell=t=>{$('#im').textContent=t};
-    try{tell('Creating a code…');if(!g.cloud)await sync();
-      const{code}=await call('invite',{gid:g.id});
-      const link=`${SITE}/?c=${code}`,text=`Join “${g.n}” on Even: ${link}\n(or enter code ${code} in the app)`;
-      navigator.clipboard?.writeText(link).catch(()=>{});
-      $('#im').innerHTML=`Link copied, valid for 7 days. <a href="https://wa.me/?text=${encodeURIComponent(text)}"><u>Send on WhatsApp</u></a><br>Code: <b>${esc(code)}</b>`;
-    }catch(e){tell(e.message)}
-  };
-};
 T.join=()=>{
   const linked=decodeURIComponent(location.hash.split('/')[1]||'');
   if(!db.user){if(linked){db.pending=linked;store()}shell('Join a group','<p class="mut pad">Sign in to see the invite and join.</p><a class="btn" href="#account">Sign in</a>');return}
-  shell('Join a group',`<label>Invite code<input id="jc" autocapitalize="off" autocomplete="off" value="${esc(linked)}"></label><button id="jp">Find group</button><div id="jr"></div><p id="msg" class="mut pad"></p>`);
-  const find=async()=>{const code=$('#jc').value.trim();say('Looking…');
+  shell('Join a group',`<label>Invite link or code<input id="jc" autocapitalize="off" autocomplete="off" value="${esc(linked)}"></label><button id="jp">Find group</button><div id="jr"></div><p id="msg" class="mut pad"></p>`);
+  const find=async()=>{const v=$('#jc').value.trim(),code=v.match(/[?&]c=([\w-]+)/)?.[1]||v;say('Looking…');
     try{const p=await call('preview',{code});say('');
       $('#jr').innerHTML=`<h2>You’re invited to</h2><p class="hero">${esc(p.group)}</p>`+(p.member?'<p class="mut pad">You are already in this group.</p>':
         '<p class="mut pad">Do you want to join? Members will see your name and you will see the group’s expenses.</p>'+p.open.map(m=>`<button class="ghost" data-c="${esc(m.id)}">Yes, I’m ${esc(m.name)}</button>`).join('')+'<button data-c="">Yes, join as myself</button>')+'<a class="btn ghost" href="#">Not now</a>';
@@ -158,7 +143,7 @@ T.join=()=>{
   $('#jp').onclick=find;if(linked)find();
 };
 const baseHome=T.groups;
-T.groups=()=>{baseHome.call(T);$('main').insertAdjacentHTML('beforeend','<a class="btn ghost" href="#join">Join a group with a code</a>')};
+T.groups=()=>{baseHome.call(T);$('main').insertAdjacentHTML('beforeend','<a class="btn ghost" href="#join">Join with an invite link</a>')};
 const App=window.Capacitor?.Plugins?.App;
 if(App){App.addListener('appUrlOpen',e=>openLink(e.url));
   App.getLaunchUrl().then(r=>{if(r?.url&&sessionStorage.launched!==r.url){sessionStorage.launched=r.url;openLink(r.url)}})}
