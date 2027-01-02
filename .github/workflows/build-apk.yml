@@ -7,15 +7,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - name: Unpack
+      - name: Unpack an uploaded update
         run: |
-          if [ -f even-v6.zip ]; then
-            unzip -o -q even-v6.zip -x '.github/*'
-            rm -f even-v6.zip app.js cloud.js index.html main.js money.js personal.js build-apk.yml "package (1).json"
+          Z=$(ls even*.zip 2>/dev/null | tail -1)
+          if [ -n "$Z" ]; then
+            unzip -o -q "$Z" -x '.github/*'
+            rm -f even*.zip
             git config user.name actions
             git config user.email actions@users.noreply.github.com
             git add -A
-            git commit -qm "Unpack v6"
+            git commit -qm "Unpack update"
             git push
           fi
       - uses: actions/setup-node@v5
@@ -26,18 +27,7 @@ jobs:
       - run: npm test
       - uses: actions/cache@v5
         with: { path: ~/.android/debug.keystore, key: even-debug-keystore }
-      - name: Build
-        run: |
-          F=node_modules/@fontsource-variable
-          cp $F/source-serif-4/files/source-serif-4-latin-wght-normal.woff2 www/serif.woff2
-          cp $F/inter/files/inter-latin-wght-normal.woff2 www/sans.woff2
-          cp node_modules/appwrite/dist/iife/sdk.js www/appwrite.js
-          npx cap add android
-          sed -i '0,/<\/intent-filter>/s##</intent-filter><intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><category android:name="android.intent.category.BROWSABLE"/><data android:scheme="even"/></intent-filter>#' android/app/src/main/AndroidManifest.xml
-          grep -q 'android:scheme="even"' android/app/src/main/AndroidManifest.xml
-          rm -f android/app/src/main/res/drawable/splash.png
-          cp -r res/. android/app/src/main/res/
-          cd android && chmod +x gradlew && ./gradlew assembleDebug
+      - run: bash scripts/build.sh
       - uses: actions/upload-artifact@v6
         with:
           name: Even-apk
